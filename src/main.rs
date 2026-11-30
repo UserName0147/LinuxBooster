@@ -1,3 +1,4 @@
+mod steam;
 mod monitor;
 mod ui;
 
