@@ -6,6 +6,8 @@ use std::time::Duration;
 pub struct State {
     monitor: Monitor,
     light: bool,
+    games: Vec<crate::steam::Game>,
+    launch_status: String,
     gpus: Vec<String>,
     frequency: Option<f64>,
     temperatures: Vec<String>,
@@ -13,7 +15,7 @@ pub struct State {
 
 impl Default for State {
     fn default() -> Self {
-        Self { monitor: Monitor::default(), light: false, gpus: crate::monitor::detect_gpus(), frequency: crate::monitor::cpu_frequency(), temperatures: crate::monitor::temperatures() }
+        Self { monitor: Monitor::default(), light: false, games: crate::steam::discover(), launch_status: String::new(), gpus: crate::monitor::detect_gpus(), frequency: crate::monitor::cpu_frequency(), temperatures: crate::monitor::temperatures() }
     }
 }
 
@@ -21,11 +23,15 @@ impl Default for State {
 pub enum Message {
     Tick,
     ToggleTheme,
+    RefreshGames,
+    LaunchGame(u32),
 }
 
 pub fn update(state: &mut State, message: Message) {
     match message {
         Message::Tick => { state.monitor.refresh(); state.frequency = crate::monitor::cpu_frequency(); state.temperatures = crate::monitor::temperatures(); },
+        Message::RefreshGames => state.games = crate::steam::discover(),
+        Message::LaunchGame(id) => state.launch_status = match crate::steam::launch(id) { Ok(()) => format!("Запрос запуска Steam: {id}"), Err(e) => format!("Ошибка запуска: {e}") },
         Message::ToggleTheme => state.light = !state.light,
     }
 }
@@ -42,6 +48,12 @@ pub fn view(state: &State) -> Element<'_, Message> {
     let cpu = state.monitor.cpu().clamp(0.0, 100.0);
     let (used, total) = state.monitor.ram();
     let ram = if total > 0.0 { (100.0 * used / total) as f32 } else { 0.0 };
+    let mut games = column![row![text("Игры Steam").size(24), button("Обновить").on_press(Message::RefreshGames)].spacing(16)];
+    if state.games.is_empty() { games = games.push(text("Игры Steam не найдены")); }
+    for game in &state.games {
+        games = games.push(row![text(format!("{} (AppID: {})", game.name, game.id)), button("Запустить").on_press(Message::LaunchGame(game.id))].spacing(12));
+    }
+    games = games.push(text(state.launch_status.as_str()));
     container(iced::widget::scrollable(column![
         row![text("LinuxBooster").size(32),
             button("Сменить тему").on_press(Message::ToggleTheme)].spacing(24),
@@ -54,6 +66,7 @@ pub fn view(state: &State) -> Element<'_, Message> {
         text(if state.temperatures.is_empty() { "Температуры недоступны".into() } else { state.temperatures.join("\n") }),
         text("Видеокарты").size(20),
         text(if state.gpus.is_empty() { "Не обнаружены".to_owned() } else { state.gpus.join("\n") }),
+        games.spacing(10),
         text("Прототип 0.1.0 — оптимизация пока недоступна.")
     ].spacing(16))).padding(24).into()
 }
