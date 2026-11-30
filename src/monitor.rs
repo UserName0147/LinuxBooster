@@ -26,3 +26,27 @@ impl Monitor {
          self.system.total_memory() as f64 / gib)
     }
 }
+
+
+pub fn detect_gpus() -> Vec<String> {
+    use std::fs;
+    let mut gpus = Vec::new();
+    if let Ok(entries) = fs::read_dir("/sys/bus/pci/devices") {
+        for entry in entries.flatten() {
+            let p = entry.path();
+            let read = |name: &str| fs::read_to_string(p.join(name))
+                .unwrap_or_default().trim().to_owned();
+            if !read("class").starts_with("0x03") { continue; }
+            let vendor = read("vendor");
+            let name = match vendor.as_str() {
+                "0x8086" => "Intel",
+                "0x10de" => "NVIDIA",
+                "0x1002" => "AMD",
+                _ => "Unknown",
+            };
+            gpus.push(format!("{} ({}:{})", name, vendor, read("device")));
+        }
+    }
+    gpus.sort();
+    gpus
+}
