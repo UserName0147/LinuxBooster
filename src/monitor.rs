@@ -50,3 +50,37 @@ pub fn detect_gpus() -> Vec<String> {
     gpus.sort();
     gpus
 }
+
+pub fn cpu_frequency() -> Option<f64> {
+    let data = std::fs::read_to_string("/proc/cpuinfo").ok()?;
+    let values: Vec<f64> = data.lines().filter_map(|line| {
+        let (key, value) = line.split_once(':')?;
+        if key.trim() == "cpu MHz" { value.trim().parse().ok() } else { None }
+    }).collect();
+    if values.is_empty() { None } else {
+        Some(values.iter().sum::<f64>() / values.len() as f64)
+    }
+}
+
+pub fn temperatures() -> Vec<String> {
+    use std::fs;
+    let mut readings = Vec::new();
+    if let Ok(entries) = fs::read_dir("/sys/class/hwmon") {
+        for entry in entries.flatten() {
+            let p = entry.path();
+            let name = fs::read_to_string(p.join("name")).unwrap_or_default();
+            if let Ok(files) = fs::read_dir(&p) {
+                for file in files.flatten() {
+                    let filename = file.file_name().to_string_lossy().into_owned();
+                    if !filename.starts_with("temp") || !filename.ends_with("_input") { continue; }
+                    if let Some(value) = fs::read_to_string(file.path()).ok().and_then(|s| s.trim().parse::<f64>().ok()) {
+                        let label = fs::read_to_string(p.join(filename.replace("_input", "_label"))).unwrap_or(filename);
+                        readings.push(format!("{} / {}: {:.1} °C", name.trim(), label.trim(), value / 1000.0));
+                    }
+                }
+            }
+        }
+    }
+    readings.sort();
+    readings
+}
