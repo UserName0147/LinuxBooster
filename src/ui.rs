@@ -3,10 +3,16 @@ use iced::{Element, Subscription, Theme};
 use iced::widget::{button, column, container, progress_bar, row, text};
 use std::time::Duration;
 
-#[derive(Default)]
 pub struct State {
     monitor: Monitor,
     light: bool,
+    gpus: Vec<String>,
+}
+
+impl Default for State {
+    fn default() -> Self {
+        Self { monitor: Monitor::default(), light: false, gpus: crate::monitor::detect_gpus() }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -42,6 +48,8 @@ pub fn view(state: &State) -> Element<'_, Message> {
         progress_bar(0.0..=100.0, cpu),
         text(format!("RAM: {:.2} / {:.2} ГиБ", used, total)),
         progress_bar(0.0..=100.0, ram.clamp(0.0, 100.0)),
+        text("Видеокарты").size(20),
+        text(if state.gpus.is_empty() { "Не обнаружены".to_owned() } else { state.gpus.join("\n") }),
         text("Прототип 0.1.0 — оптимизация пока недоступна.")
     ].spacing(16)).padding(24).into()
 }
