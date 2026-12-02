@@ -1,5 +1,6 @@
-mod steam;
 mod monitor;
+mod profiles;
+mod steam;
 mod ui;
 
 fn main() -> iced::Result {
