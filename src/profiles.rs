@@ -108,7 +108,10 @@ impl Settings {
             Mode::System => "",
             Mode::PowerSaver => "powerprofilesctl launch --profile power-saver --appid io.github.UserName0147.LinuxBooster --reason LinuxBooster -- ",
             Mode::Performance => "powerprofilesctl launch --profile performance --appid io.github.UserName0147.LinuxBooster --reason LinuxBooster -- ",
-            Mode::GameMode => "gamemoderun ",
+            Mode::GameMode => concat!(
+                r#"/bin/sh -c 'if command -v gamemoderun >/dev/null 2>&1; then "#,
+                r#"exec gamemoderun "$@"; fi; exec "$@"' linuxbooster "#,
+            ),
         };
         let priority = match self.priority {
             Priority::Normal => "",
@@ -134,16 +137,35 @@ mod tests {
             Profile::Balanced.settings(custom).steam_options(),
             "%command%"
         );
-        assert_eq!(
-            Profile::Performance.settings(custom).steam_options(),
-            "gamemoderun %command%"
-        );
+        let performance = Profile::Performance.settings(custom).steam_options();
+        assert!(performance.contains("exec gamemoderun"));
+        assert!(performance.ends_with(" %command%"));
         let powersave = Profile::PowerSaver.settings(custom).steam_options();
         assert!(powersave.starts_with("powerprofilesctl launch --profile power-saver "));
         assert!(powersave.ends_with(" -- %command%"));
         assert_eq!(
             Profile::Custom.settings(custom).steam_options(),
-            "nice -n 5 gamemoderun %command%"
+            format!("nice -n 5 {performance}")
         );
+    }
+
+    #[test]
+    fn game_runs_with_original_arguments_when_gamemode_is_missing() {
+        let command = Profile::Performance
+            .settings(Settings::default())
+            .steam_options()
+            .replace(
+                "%command%",
+                r#"/bin/sh -c 'printf "%s" "$1"; exit 23' game 'argument with spaces'"#,
+            );
+        let result = std::process::Command::new("/bin/sh")
+            .args(["-c", &command])
+            .env("PATH", "/dev/null")
+            .output()
+            .unwrap();
+
+        assert_eq!(result.status.code(), Some(23));
+        assert_eq!(result.stdout, b"argument with spaces");
+        assert!(result.stderr.is_empty());
     }
 }

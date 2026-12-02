@@ -561,9 +561,10 @@ fn profiles(state: &State, colors: Colors) -> Element<'_, Message> {
                 setup.push(colors.muted("Для этого режима Steam нужен доступ к powerprofilesctl."));
         }
         if settings.mode == Mode::GameMode {
-            setup = setup.push(
-                colors.muted("Для этого режима Steam нужен gamemoderun и работающий GameMode."),
-            );
+            setup =
+                setup.push(colors.muted(
+                    "Если gamemoderun недоступен в Steam, игра запустится обычным способом.",
+                ));
         }
         page = page.push(colors.panel(setup).width(Length::Fill).padding(18));
     }
