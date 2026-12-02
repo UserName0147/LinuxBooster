@@ -66,9 +66,9 @@ impl Mode {
 impl fmt::Display for Mode {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
-            Self::System => "Текущий системный режим",
-            Self::PowerSaver => "Энергосбережение системы",
-            Self::Performance => "Производительность системы",
+            Self::System => "Текущий системный",
+            Self::PowerSaver => "Энергосбережение",
+            Self::Performance => "Производительность",
             Self::GameMode => "Feral GameMode",
         })
     }
@@ -89,9 +89,9 @@ impl Priority {
 impl fmt::Display for Priority {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
-            Self::Normal => "Обычный приоритет CPU",
-            Self::Low => "Пониженный приоритет CPU (+5)",
-            Self::Lowest => "Низкий приоритет CPU (+10)",
+            Self::Normal => "Обычный",
+            Self::Low => "Пониженный (+5)",
+            Self::Lowest => "Низкий (+10)",
         })
     }
 }
