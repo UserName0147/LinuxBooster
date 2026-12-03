@@ -18,16 +18,18 @@ pub enum Page {
     Overview,
     Games,
     Profiles,
+    Benchmark,
 }
 
 impl Page {
-    const ALL: [Self; 3] = [Self::Overview, Self::Games, Self::Profiles];
+    const ALL: [Self; 4] = [Self::Overview, Self::Games, Self::Profiles, Self::Benchmark];
 
     fn title(self) -> &'static str {
         match self {
             Self::Overview => "Мониторинг",
             Self::Games => "Игры Steam",
             Self::Profiles => "Профили",
+            Self::Benchmark => "Benchmark",
         }
     }
 }
@@ -47,6 +49,9 @@ fn remember(history: &mut VecDeque<f32>, sample: f32) {
 
 pub struct State {
     monitor: Monitor,
+    baseline: String,
+    optimized: String,
+    benchmark_result: String,
     light: bool,
     games: Vec<crate::steam::Game>,
     page: Page,
@@ -66,6 +71,9 @@ impl Default for State {
     fn default() -> Self {
         Self {
             monitor: Monitor::default(),
+            baseline: String::new(),
+            optimized: String::new(),
+            benchmark_result: String::new(),
             light: false,
             games: crate::steam::discover(),
             page: Page::default(),
@@ -96,6 +104,9 @@ pub enum Message {
     SelectMode(Mode),
     SelectPriority(Priority),
     CopyOptions,
+    Baseline(String),
+    Optimized(String),
+    CompareBenchmark,
 }
 
 pub fn update(state: &mut State, message: Message) -> Task<Message> {
@@ -150,6 +161,15 @@ pub fn update(state: &mut State, message: Message) -> Task<Message> {
                 state.copied = true;
                 return clipboard::write(profile.settings(state.custom).steam_options());
             }
+        }
+        Message::Baseline(value) => { state.baseline = value; state.benchmark_result.clear(); }
+        Message::Optimized(value) => { state.optimized = value; state.benchmark_result.clear(); }
+        Message::CompareBenchmark => {
+            state.benchmark_result = match (crate::benchmark::read(&state.baseline), crate::benchmark::read(&state.optimized)) {
+                (Ok(a), Ok(b)) => format!("Средний FPS по замерам: {:.1} → {:.1} ({:+.1}%)\nСреднее нижнего 1% замеров FPS: {:.1} → {:.1}\nКоличество замеров: {} / {}", a.average, b.average, (b.average/a.average-1.0)*100.0, a.low, b.low, a.samples, b.samples),
+                (Err(e), _) => format!("Без оптимизации: {e}"),
+                (_, Err(e)) => format!("С оптимизацией: {e}"),
+            };
         }
         Message::ToggleTheme => state.light = !state.light,
     }
@@ -582,6 +602,17 @@ pub fn view(state: &State) -> Element<'_, Message> {
         Page::Overview => overview(state, colors),
         Page::Games => games(state, colors),
         Page::Profiles => profiles(state, colors),
+        Page::Benchmark => column![
+            heading("Benchmark"),
+            colors.muted("Запишите два CSV-лога MangoHud в одинаковых игровых условиях. Введите полные пути к файлам."),
+            text("Без оптимизации"),
+            text_input("/home/user/baseline.csv", &state.baseline).on_input(Message::Baseline),
+            text("С оптимизацией"),
+            text_input("/home/user/optimized.csv", &state.optimized).on_input(Message::Optimized),
+            colors.action("Сравнить", Message::CompareBenchmark, true),
+            text(state.benchmark_result.as_str()),
+            colors.muted("Нижний 1% периодических замеров FPS не равен покадровому 1% Low."),
+        ].spacing(14).into(),
     };
     let page = scrollable(
         container(
