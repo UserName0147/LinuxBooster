@@ -1,3 +1,4 @@
+mod benchmark;
 mod monitor;
 mod profiles;
 mod steam;
